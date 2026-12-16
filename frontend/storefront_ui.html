@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaCart — Personalized Storefront</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-hover {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .pulse-dot {
+      animation: pulseDot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-5 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-lg shadow-sm">
+          N
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)] leading-tight">NovaCart</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Smart Storefront &amp; Personalized Discovery</p>
+        </div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="flex-1 min-w-[220px] max-w-md">
+        <div class="relative">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search headphones, espresso, keyboards..."
+            class="w-full pl-10 pr-4 py-2 text-sm rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+          />
+        </div>
+      </div>
+
+      <!-- Actions: Simulate Time / Backend / Cart -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button
+          id="openSimBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          title="Test how interest shifts over time affect product recommendations"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Session Controls</span>
+        </button>
+
+        <button
+          id="openSettingsBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer"
+        >
+          <span id="backendStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
+          <span id="backendStatusLabel">Local Engine</span>
+        </button>
+
+        <button
+          id="openCartBtn"
+          type="button"
+          class="relative inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span>Cart</span>
+          <span id="cartCountBadge" class="px-1.5 py-0.5 text-xs rounded-full bg-[var(--background)] text-[var(--foreground)] font-bold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Session & Drift Simulator Bar (Purely Behavioral Controls — No Scores) -->
+    <section id="simPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Session &amp; Interest Journey Controls</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Simulate time passing between interactions or load a sample shopping journey to see how recommendations adapt dynamically.
+          </p>
+        </div>
+        <button id="resetSessionBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+          New Session
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Time Gap Simulator -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[var(--foreground)]">Simulate Idle Time Before Next Action</span>
+            <span id="simClockDisplay" class="text-xs text-[var(--muted-foreground)]">Session start: 0m elapsed</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-time-jump="1" class="time-jump-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">+1 min</button>
+            <button type="button" data-time-jump="5" class="time-jump-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">+5 min</button>
+            <button type="button" data-time-jump="15" class="time-jump-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">+15 min</button>
+            <button type="button" data-time-jump="30" class="time-jump-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">+30 min</button>
+          </div>
+        </div>
+
+        <!-- Preset User Journeys -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+          <span class="text-xs font-semibold text-[var(--foreground)] block">Try a Sample Shopping Journey</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-journey="coffee_desk" class="journey-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+              Coffee &rarr; Desk Setup &rarr; Espresso
+            </button>
+            <button type="button" data-journey="fitness_audio" class="journey-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+              Fitness &rarr; Audio &rarr; Wearables
+            </button>
+            <button type="button" data-journey="outdoor_travel" class="journey-btn px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+              Outdoor Gear &amp; Travel
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Activity Trail (Events Only, No Scores) -->
+      <div class="space-y-1.5">
+        <span class="text-xs font-semibold text-[var(--muted-foreground)] block">Recent Session Activity</span>
+        <div id="activityTrail" class="flex flex-wrap gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>No interactions yet — click View, Add to Cart, or Buy on any product below.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Feature: Recommended Products Section (Only Products Displayed) -->
+    <section aria-labelledby="rec-heading" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+              Picked For You
+            </span>
+            <span id="recContextText" class="text-xs text-[var(--muted-foreground)]">
+              Popular products across curated collections
+            </span>
+          </div>
+          <h2 id="rec-heading" class="text-xl font-bold text-[var(--foreground)] mt-1">
+            Recommended Products
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="recLimitSelect" class="text-xs text-[var(--muted-foreground)]">Show</label>
+          <select id="recLimitSelect" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+            <option value="4" selected>4 products</option>
+            <option value="6">6 products</option>
+            <option value="8">8 products</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="recommendationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated dynamically with product recommendations only -->
+      </div>
+    </section>
+
+    <!-- Category Filter Pills & Full Catalog -->
+    <section aria-labelledby="catalog-heading" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="catalog-heading" class="text-lg font-bold text-[var(--foreground)]">Explore Store Catalog</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Interact with products below — recommendations above adapt automatically to your browsing flow.</p>
+        </div>
+        <div id="categoryFilterBar" class="flex flex-wrap gap-2">
+          <!-- Category buttons injected via JS -->
+        </div>
+      </div>
+
+      <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Product Quick-View Modal -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <span id="modalCategory" class="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]"></span>
+          <h3 id="modalTitle" class="text-lg font-bold text-[var(--foreground)] mt-2"></h3>
+        </div>
+        <button id="closeProductModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="modalArtwork" class="w-full h-44 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-center p-4"></div>
+      <p id="modalDesc" class="text-sm text-[var(--muted-foreground)]"></p>
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+        <span id="modalPrice" class="text-xl font-bold text-[var(--foreground)]"></span>
+        <div class="flex items-center gap-2">
+          <button id="modalAddCartBtn" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">
+            Add to Cart
+          </button>
+          <button id="modalBuyBtn" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+            Buy Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shopping Cart Drawer / Modal -->
+  <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-[var(--foreground)]">Your Shopping Cart</h3>
+        <button id="closeCartModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="cartItemsContainer" class="space-y-3 max-h-72 overflow-y-auto"></div>
+      <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between">
+        <div>
+          <span class="text-xs text-[var(--muted-foreground)] block">Subtotal</span>
+          <span id="cartSubtotal" class="text-lg font-bold text-[var(--foreground)]">$0.00</span>
+        </div>
+        <button id="checkoutBtn" type="button" class="px-5 py-2.5 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer disabled:opacity-40">
+          Complete Purchase
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backend Connection Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[var(--foreground)]">Recommendation Service Settings</h3>
+        <button id="closeSettingsModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]">
+        By default, this storefront uses the built-in client-side recommendation engine. If you are running the FastAPI PyTorch server locally, enable API mode below.
+      </p>
+      <div class="space-y-3">
+        <label class="flex items-center gap-2 text-xs font-medium text-[var(--foreground)] cursor-pointer">
+          <input id="useApiCheckbox" type="checkbox" class="rounded border-[var(--border)]" />
+          <span>Connect to FastAPI LSTM Backend</span>
+        </label>
+        <div>
+          <label for="apiUrlInput" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Backend Endpoint URL</label>
+          <input
+            id="apiUrlInput"
+            type="text"
+            value="http://localhost:8000"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"
+          />
+        </div>
+        <p id="apiTestMessage" class="text-xs text-[var(--muted-foreground)]"></p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="saveSettingsBtn" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          Save &amp; Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg"></div>
+
+  <script>
+    // Ensure clean standalone browser rendering outside the host theme iframe
+    (function ensureThemeVariables() {
+      const rootStyle = getComputedStyle(document.documentElement);
+      if (!rootStyle.getPropertyValue('--background').trim()) {
+        const defaults = {
+          '--background': '#f8fafc',
+          '--card': '#ffffff',
+          '--foreground': '#0f172a',
+          '--muted-foreground': '#64748b',
+          '--border': '#e2e8f0',
+          '--primary': '#2563eb',
+          '--primary-foreground': '#ffffff',
+          '--secondary': '#f1f5f9',
+          '--secondary-foreground': '#1e293b'
+        };
+        Object.entries(defaults).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
+      }
+    })();
+
+    // =========================================================================
+    // Simulated Catalog Mapped to Numeric Category IDs (Matching Retailrocket)
+    // =========================================================================
+    const CATEGORIES = {
+      1042: { id: 1042, name: 'Audio & Headphones', accent: '#6366f1' },
+      2085: { id: 2085, name: 'Wearables & Fitness', accent: '#10b981' },
+      3110: { id: 3110, name: 'Home Espresso & Kitchen', accent: '#d97706' },
+      4204: { id: 4204, name: 'Workspace & Keyboards', accent: '#0ea5e9' },
+      5318: { id: 5318, name: 'Outdoor & Travel', accent: '#ef4444' }
+    };
+
+    const PRODUCTS = [
+      // Category 1042: Audio & Headphones
+      { itemid: 104201, categoryid: 1042, name: 'StudioPro ANC Headphones', price: 249.00, desc: 'Over-ear adaptive active noise cancellation with 40-hour battery and lossless USB-C audio.', tag: 'Bestseller', icon: 'headphones' },
+      { itemid: 104202, categoryid: 1042, name: 'PulseBuds Wireless Earbuds', price: 129.00, desc: 'Compact spatial-audio earbuds with multipoint Bluetooth and sweat-resistant acoustic seal.', tag: 'Trending', icon: 'earbuds' },
+      { itemid: 104203, categoryid: 1042, name: 'SoundBar Mini Desk Speaker', price: 89.00, desc: 'Low-profile stereo soundbar tuned for near-field desktop listening and crisp vocals.', tag: 'Compact', icon: 'speaker' },
+      { itemid: 104204, categoryid: 1042, name: 'VinylCast Belt Turntable', price: 319.00, desc: 'Precision aluminum platter with built-in phono preamp and wireless streaming output.', tag: 'Studio Pick', icon: 'turntable' },
+
+      // Category 2085: Wearables & Fitness
+      { itemid: 208501, categoryid: 2085, name: 'AeroFit Pro GPS Watch', price: 279.00, desc: 'Dual-band GPS training watch with continuous HRV recovery insights and sapphire lens.', tag: 'Top Rated', icon: 'watch' },
+      { itemid: 208502, categoryid: 2085, name: 'VitalRing Smart Band', price: 199.00, desc: 'Featherweight titanium ring tracking sleep stages, resting heart rate, and readiness.', tag: 'Minimalist', icon: 'ring' },
+      { itemid: 208503, categoryid: 2085, name: 'Tempo Smart Jump Rope', price: 49.00, desc: 'Ball-bearing weighted handles with optical lap counter and interval coaching sync.', tag: 'Cardio', icon: 'rope' },
+      { itemid: 208504, categoryid: 2085, name: 'HydroTrack Smart Bottle', price: 64.00, desc: 'Insulated stainless bottle with gentle glow hydration reminders and sip tracking.', tag: 'Daily', icon: 'bottle' },
+
+      // Category 3110: Home Espresso & Kitchen
+      { itemid: 311001, categoryid: 3110, name: 'BaristaCraft Espresso Machine', price: 449.00, desc: 'PID-stabilized 15-bar thermal block with commercial 58mm portafilter and steam wand.', tag: 'Flagship', icon: 'espresso' },
+      { itemid: 311002, categoryid: 3110, name: 'PrecisionBurr Coffee Grinder', price: 139.00, desc: '38-step hardened steel conical burrs for consistent espresso and pour-over extraction.', tag: 'Essential', icon: 'grinder' },
+      { itemid: 311003, categoryid: 3110, name: 'PourMaster Gooseneck Kettle', price: 79.00, desc: 'Degree-accurate temperature control kettle with precision flow-rate spout.', tag: 'Barista', icon: 'kettle' },
+      { itemid: 311004, categoryid: 3110, name: 'AeroFrother Milk Steamer', price: 54.00, desc: 'One-touch hot and cold microfoam pitcher with non-stick magnetic whisk.', tag: 'Quick Brew', icon: 'frother' },
+
+      // Category 4204: Workspace & Keyboards
+      { itemid: 420401, categoryid: 4204, name: 'KeyForge 75% Mechanical Keyboard', price: 169.00, desc: 'Gasket-mounted CNC aluminum chassis with hot-swappable tactile switches and PBT caps.', tag: 'Creator Pick', icon: 'keyboard' },
+      { itemid: 420402, categoryid: 4204, name: 'ErgoGlide Vertical Mouse', price: 74.00, desc: 'Natural handshake posture wireless mouse with whisper-quiet clicks and 3-device pairing.', tag: 'Ergonomic', icon: 'mouse' },
+      { itemid: 420403, categoryid: 4204, name: 'LumiBar Monitor Light', price: 59.00, desc: 'Asymmetric optical desk light illuminating workspace without screen glare.', tag: 'Desk Upgrade', icon: 'lamp' },
+      { itemid: 420404, categoryid: 4204, name: 'Nomad Aluminum Laptop Stand', price: 45.00, desc: 'Foldable ventilated riser elevating laptops to eye level for clean desk ergonomics.', tag: 'Portable', icon: 'stand' },
+
+      // Category 5318: Outdoor & Travel
+      { itemid: 531801, categoryid: 5318, name: 'TrailPack 28L Weatherproof Pack', price: 159.00, desc: 'Abrasion-resistant recycled ripstop commuter & trail pack with padded 16-inch sleeve.', tag: 'All-Weather', icon: 'backpack' },
+      { itemid: 531802, categoryid: 5318, name: 'Lumina Camp Lantern', price: 39.00, desc: 'Dimmable warm-to-daylight rechargeable lantern with integrated USB power bank.', tag: 'Camp Ready', icon: 'lantern' },
+      { itemid: 531803, categoryid: 5318, name: 'ThermoFlask 32oz Insulated', price: 36.00, desc: 'Double-wall vacuum steel flask keeping drinks cold 24h or piping hot 12h on trail.', tag: 'Durable', icon: 'flask' },
+      { itemid: 531804, categoryid: 5318, name: 'SkyDome Ultralight Tent (2P)', price: 289.00, desc: 'Two-person freestanding ripstop shelter with aluminum poles and dual vestibules.', tag: 'Expedition', icon: 'tent' }
+    ];
+
+    const POPULAR_DEFAULT_IDS = [104201, 311001, 420401, 208501, 531801, 104202, 311002, 420402];
+
+    function getProductArtworkSVG(product) {
+      const cat = CATEGORIES[product.categoryid];
+      const color = cat ? cat.accent : '#3b82f6';
+      const shapes = {
+        headphones: '<path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="2" y="13" width="4" height="7" rx="2"/><rect x="18" y="13" width="4" height="7" rx="2"/>',
+        earbuds: '<circle cx="8" cy="10" r="3"/><path d="M8 13v5"/><circle cx="16" cy="10" r="3"/><path d="M16 13v5"/>',
+        speaker: '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="12" r="2"/>',
+        turntable: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="10" cy="12" r="4"/><path d="M18 8v7l-2 1"/>',
+        watch: '<rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3M12 10v3l2 1"/>',
+        ring: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="4"/>',
+        rope: '<path d="M6 17V7M18 17V7M6 7c0 10 12 10 12 0"/>',
+        bottle: '<path d="M9 3h6v3l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3z"/>',
+        espresso: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15h8M10 15v-3h4v3M7 8h10"/>',
+        grinder: '<path d="M7 5h10l-1 6H8L7 5zM8 11h8v8H8zM12 11v8"/>',
+        kettle: '<path d="M6 10h9l2 9H5l1-9zM15 12c3 0 4 2 4 4s-1 3-3 3M6 10c0-3 2-5 5-5"/>',
+        frother: '<rect x="7" y="7" width="10" height="12" rx="2"/><path d="M17 10h2a2 2 0 0 1 0 4h-2M12 3v4"/>',
+        keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h2M10 10h2M14 10h2M18 10h0M7 14h10"/>',
+        mouse: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>',
+        lamp: '<path d="M4 18h16M12 18V8M6 8h12l-2-4H8L6 8z"/>',
+        stand: '<path d="M4 17l6-10h4l6 10M6 17h12"/>',
+        backpack: '<rect x="6" y="6" width="12" height="14" rx="3"/><path d="M9 6V4a3 3 0 0 1 6 0v2M6 12h12"/>',
+        lantern: '<rect x="7" y="7" width="10" height="12" rx="2"/><path d="M9 7a3 3 0 0 1 6 0M12 11v4"/>',
+        flask: '<rect x="8" y="6" width="8" height="15" rx="3"/><path d="M10 6V3h4v3"/>',
+        tent: '<path d="M3 19L12 5l9 14H3zM12 5v14"/>'
+      };
+      const path = shapes[product.icon] || shapes.headphones;
+      return `
+        <svg viewBox="0 0 24 24" class="w-12 h-12" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          ${path}
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // Silent Recommendation Engine (Matches Python RIPS + TimeAwareLSTM Logic)
+    // NOTE: Internal scores (D, F, R, I, RIPS, pred) are NEVER rendered in UI.
+    // =========================================================================
+    const MAX_GAP_SEC = 30 * 60;
+    const INT_W = { view: 1, addtocart: 2, transaction: 3 };
+    const RIPS_W = { d: 0.25, f: 0.25, r: 0.25, i: 0.25 };
+
+    const state = {
+      visitorId: 1001,
+      sessionId: 'sess_' + Math.random().toString(36).slice(2, 8),
+      baseTimeMs: Date.now(),
+      virtualOffsetMs: 0,
+      events: [],       // { itemid, categoryid, event, timestampMs, engagementTimeSec }
+      cart: [],         // { itemid, qty }
+      selectedCategory: 'all',
+      searchQuery: '',
+      recLimit: 4,
+      useApi: false,
+      apiUrl: 'http://localhost:8000',
+      activeModalProductId: null
+    };
+
+    function currentTimestampMs() {
+      return Date.now() + state.virtualOffsetMs;
+    }
+
+    function recordInteraction(itemid, eventType) {
+      const product = PRODUCTS.find(p => p.itemid === itemid);
+      if (!product) return;
+
+      const nowMs = currentTimestampMs();
+      let gapSec = 0;
+      if (state.events.length > 0) {
+        const prevMs = state.events[state.events.length - 1].timestampMs;
+        gapSec = Math.min(Math.max(0, (nowMs - prevMs) / 1000), MAX_GAP_SEC);
+      }
+
+      state.events.push({
+        itemid: product.itemid,
+        categoryid: product.categoryid,
+        event: eventType,
+        timestampMs: nowMs,
+        engagementTimeSec: gapSec
+      });
+
+      if (eventType === 'addtocart') {
+        const existing = state.cart.find(c => c.itemid === itemid);
+        if (existing) existing.qty += 1;
+        else state.cart.push({ itemid, qty: 1 });
+        updateCartBadge();
+        showToast(`Added "${product.name}" to cart`);
+      } else if (eventType === 'transaction') {
+        showToast(`Purchased "${product.name}" — recommendations updated`);
+      }
+
+      renderActivityTrail();
+      refreshRecommendations();
+    }
+
+    /**
+     * Mirrors `build_rips_steps` + `TimeAwareLSTM` time-decay recurrence silently.
+     * Returns ONLY an ordered list of product objects — zero scores exposed.
+     */
+    function computeClientRecommendations(limit) {
+      const events = state.events;
+      if (events.length === 0) {
+        return POPULAR_DEFAULT_IDS
+          .map(id => PRODUCTS.find(p => p.itemid === id))
+          .filter(Boolean)
+          .slice(0, limit);
+      }
+
+      // Compute step-wise RIPS up to current step T (mirroring Python build_rips_steps)
+      const T = Math.min(events.length, 30);
+      const windowEvents = events.slice(-T);
+      const cats = [...new Set(windowEvents.map(e => e.categoryid))];
+
+      const cumDwell = Object.fromEntries(cats.map(c => [c, 0]));
+      const cumCnt = Object.fromEntries(cats.map(c => [c, 0]));
+      const cumInt = Object.fromEntries(cats.map(c => [c, 0]));
+      const lastSeenMs = Object.fromEntries(cats.map(c => [c, windowEvents[0].timestampMs]));
+
+      // Track recurrent short-term vs long-term memory per category (TLSTM decay behavior)
+      const longTermMem = Object.fromEntries(cats.map(c => [c, 0]));
+      const shortTermMem = Object.fromEntries(cats.map(c => [c, 0]));
+      const prevStepRips = Object.fromEntries(cats.map(c => [c, 0]));
+
+      const nowMs = currentTimestampMs();
+
+      for (let t = 0; t < T; t++) {
+        const ev = windowEvents[t];
+        if (t > 0) {
+          const prevCat = windowEvents[t - 1].categoryid;
+          cumDwell[prevCat] += ev.engagementTimeSec;
+        }
+        cumCnt[ev.categoryid] += 1;
+        cumInt[ev.categoryid] += INT_W[ev.event] || 1;
+        lastSeenMs[ev.categoryid] = ev.timestampMs;
+
+        const totalDwell = Object.values(cumDwell).reduce((a, b) => a + b, 0);
+        const dtMin = ev.engagementTimeSec / 60.0;
+        const decay = 1.0 / Math.log(Math.E + dtMin); // Exact T-LSTM decay formula
+
+        for (const c of cats) {
+          if (cumCnt[c] === 0) continue;
+          const D = totalDwell > 0 ? cumDwell[c] / totalDwell : 0;
+          const F = cumCnt[c] / (t + 1);
+          const recMin = Math.max(0, (ev.timestampMs - lastSeenMs[c]) / 60000.0);
+          const R = 1.0 / (1.0 + recMin);
+          const I = cumInt[c] / (3.0 * (t + 1));
+          const rips = RIPS_W.d * D + RIPS_W.f * F + RIPS_W.r * R + RIPS_W.i * I;
+
+          // Update decomposed memory (long-term retained, short-term decayed by dt)
+          shortTermMem[c] = shortTermMem[c] * decay + (c === ev.categoryid ? 0.35 * rips : 0);
+          longTermMem[c] = 0.85 * longTermMem[c] + 0.15 * rips;
+          prevStepRips[c] = rips;
+        }
+      }
+
+      // Account for current idle elapsed time since last event
+      const idleMin = Math.max(0, (nowMs - windowEvents[T - 1].timestampMs) / 60000.0);
+      const idleDecay = 1.0 / Math.log(Math.E + idleMin);
+
+      // Rank categories silently (descending predicted future interest)
+      const rankedCategories = cats
+        .map(catId => {
+          const decayedShort = shortTermMem[catId] * idleDecay;
+          const latent = Math.min(1, Math.max(0, 0.45 * prevStepRips[catId] + 0.35 * longTermMem[catId] + 0.20 * decayedShort));
+          return { catId, rankKey: latent };
+        })
+        .sort((a, b) => b.rankKey - a.rankKey)
+        .map(x => x.catId);
+
+      // Select products from ranked categories (prioritizing unpurchased & fresh items)
+      const purchasedIds = new Set(events.filter(e => e.event === 'transaction').map(e => e.itemid));
+      const viewedCounts = {};
+      events.forEach(e => { viewedCounts[e.itemid] = (viewedCounts[e.itemid] || 0) + 1; });
+
+      const recommended = [];
+      const seenProductIds = new Set();
+
+      // Round-robin across top predicted categories, leading with highest-affinity category
+      const maxPerTopCat = rankedCategories.length === 1 ? limit : 2;
+      for (const catId of rankedCategories) {
+        const candidates = PRODUCTS
+          .filter(p => p.categoryid === catId && !purchasedIds.has(p.itemid))
+          .sort((a, b) => (viewedCounts[a.itemid] || 0) - (viewedCounts[b.itemid] || 0));
+
+        let taken = 0;
+        for (const prod of candidates) {
+          if (recommended.length >= limit) break;
+          if (!seenProductIds.has(prod.itemid)) {
+            recommended.push(prod);
+            seenProductIds.add(prod.itemid);
+            taken += 1;
+            if (taken >= maxPerTopCat) break;
+          }
+        }
+      }
+
+      // Fill any remaining slots from ranked categories or catalog if needed
+      if (recommended.length < limit) {
+        for (const prod of PRODUCTS) {
+          if (recommended.length >= limit) break;
+          if (!seenProductIds.has(prod.itemid) && !purchasedIds.has(prod.itemid)) {
+            recommended.push(prod);
+            seenProductIds.add(prod.itemid);
+          }
+        }
+      }
+
+      return recommended.slice(0, limit);
+    }
+
+    async function refreshRecommendations() {
+      let recs = [];
+      if (state.useApi) {
+        try {
+          const res = await fetch(`${state.apiUrl.replace(/\/$/, '')}/api/recommend`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              visitorid: state.visitorId,
+              session_id: state.sessionId,
+              k: state.recLimit,
+              events: state.events.map(e => ({
+                itemid: e.itemid,
+                categoryid: e.categoryid,
+                event: e.event,
+                timestamp: Math.floor(e.timestampMs)
+              }))
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.products) && data.products.length > 0) {
+              recs = data.products;
+              setBackendStatus(true, 'Model Server Connected');
+            }
+          } else {
+            setBackendStatus(false, 'API Fallback (Local)');
+          }
+        } catch (_err) {
+          setBackendStatus(false, 'API Unreachable (Local)');
+        }
+      }
+
+      if (recs.length === 0) {
+        recs = computeClientRecommendations(state.recLimit);
+      }
+
+      renderRecommendations(recs);
+    }
+
+    // =========================================================================
+    // Rendering Functions (Strictly Product Recommendations Only)
+    // =========================================================================
+    function renderRecommendations(products) {
+      const grid = document.getElementById('recommendationsGrid');
+      const contextText = document.getElementById('recContextText');
+
+      if (state.events.length === 0) {
+        contextText.textContent = 'Popular products across curated collections';
+      } else {
+        const lastEvent = state.events[state.events.length - 1];
+        const catName = CATEGORIES[lastEvent.categoryid]?.name || 'your interests';
+        contextText.textContent = `Tailored to your session activity and evolving interest in ${catName}`;
+      }
+
+      grid.innerHTML = products.map(prod => createProductCardHTML(prod, true)).join('');
+      attachCardHandlers(grid);
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById('catalogGrid');
+      const query = state.searchQuery.trim().toLowerCase();
+
+      const filtered = PRODUCTS.filter(p => {
+        const matchesCat = state.selectedCategory === 'all' || p.categoryid === Number(state.selectedCategory);
+        const catName = CATEGORIES[p.categoryid]?.name.toLowerCase() || '';
+        const matchesSearch = !query || p.name.toLowerCase().includes(query) || p.desc.toLowerCase().includes(query) || catName.includes(query);
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 text-center">
+            <p class="text-sm font-medium text-[var(--foreground)]">No products match your search.</p>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Try clearing your search filter or choosing another category.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(prod => createProductCardHTML(prod, false)).join('');
+      attachCardHandlers(grid);
+    }
+
+    function createProductCardHTML(product, isRec) {
+      const cat = CATEGORIES[product.categoryid];
+      const badgeLabel = isRec ? 'Recommended' : product.tag;
+      return `
+        <article class="card-hover bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+                ${cat ? cat.name : 'Collection'}
+              </span>
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">${badgeLabel}</span>
+            </div>
+
+            <button type="button" data-action="view" data-id="${product.itemid}" class="w-full h-32 rounded-xl bg-[var(--background)] border border-[var(--border)] flex items-center justify-center mb-3 cursor-pointer hover:border-[var(--primary)] transition">
+              ${getProductArtworkSVG(product)}
+            </button>
+
+            <button type="button" data-action="view" data-id="${product.itemid}" class="text-left w-full cursor-pointer">
+              <h3 class="text-sm font-bold text-[var(--foreground)] hover:underline">${product.name}</h3>
+            </button>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1 line-clamp-2">${product.desc}</p>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
+            <span class="text-base font-bold text-[var(--foreground)]">$${product.price.toFixed(2)}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-action="view" data-id="${product.itemid}" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer">
+                View
+              </button>
+              <button type="button" data-action="addtocart" data-id="${product.itemid}" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                Add
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function attachCardHandlers(container) {
+      container.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const itemid = Number(btn.getAttribute('data-id'));
+          const action = btn.getAttribute('data-action');
+          if (action === 'view') {
+            recordInteraction(itemid, 'view');
+            openProductModal(itemid);
+          } else if (action === 'addtocart') {
+            recordInteraction(itemid, 'addtocart');
+          }
+        });
+      });
+    }
+
+    function renderCategoryFilters() {
+      const bar = document.getElementById('categoryFilterBar');
+      const items = [
+        { id: 'all', name: 'All Products' },
+        ...Object.values(CATEGORIES)
+      ];
+      bar.innerHTML = items.map(c => {
+        const active = String(state.selectedCategory) === String(c.id);
+        const cls = active
+          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+          : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]';
+        return `<button type="button" data-cat="${c.id}" class="px-3 py-1.5 text-xs font-medium rounded-xl border transition cursor-pointer ${cls}">${c.name}</button>`;
+      }).join('');
+
+      bar.querySelectorAll('[data-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.getAttribute('data-cat');
+          renderCategoryFilters();
+          renderCatalog();
+        });
+      });
+    }
+
+    function renderActivityTrail() {
+      const el = document.getElementById('activityTrail');
+      const clock = document.getElementById('simClockDisplay');
+      const totalElapsedMin = Math.round((currentTimestampMs() - state.baseTimeMs) / 60000);
+      clock.textContent = `Session clock: +${totalElapsedMin}m elapsed`;
+
+      if (state.events.length === 0) {
+        el.innerHTML = '<span>No interactions yet — click View, Add, or Buy on any product below.</span>';
+        return;
+      }
+
+      const recent = state.events.slice(-8);
+      el.innerHTML = recent.map(ev => {
+        const prod = PRODUCTS.find(p => p.itemid === ev.itemid);
+        const label = ev.event === 'addtocart' ? 'Cart' : ev.event === 'transaction' ? 'Bought' : 'Viewed';
+        return `<span class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">${label}: ${prod ? prod.name : ev.itemid}</span>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Modals, Cart & Presets
+    // =========================================================================
+    function openProductModal(itemid) {
+      const product = PRODUCTS.find(p => p.itemid === itemid);
+      if (!product) return;
+      state.activeModalProductId = itemid;
+      document.getElementById('modalCategory').textContent = CATEGORIES[product.categoryid]?.name || '';
+      document.getElementById('modalTitle').textContent = product.name;
+      document.getElementById('modalArtwork').innerHTML = getProductArtworkSVG(product);
+      document.getElementById('modalDesc').textContent = product.desc;
+      document.getElementById('modalPrice').textContent = `$${product.price.toFixed(2)}`;
+      document.getElementById('productModal').classList.remove('hidden');
+    }
+
+    function updateCartBadge() {
+      const count = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById('cartCountBadge').textContent = count;
+    }
+
+    function renderCartModal() {
+      const container = document.getElementById('cartItemsContainer');
+      const subtotalEl = document.getElementById('cartSubtotal');
+      const checkoutBtn = document.getElementById('checkoutBtn');
+
+      if (state.cart.length === 0) {
+        container.innerHTML = '<p class="text-xs text-[var(--muted-foreground)] py-6 text-center">Your cart is currently empty.</p>';
+        subtotalEl.textContent = '$0.00';
+        checkoutBtn.disabled = true;
+        return;
+      }
+
+      checkoutBtn.disabled = false;
+      let total = 0;
+      container.innerHTML = state.cart.map(entry => {
+        const prod = PRODUCTS.find(p => p.itemid === entry.itemid);
+        if (!prod) return '';
+        total += prod.price * entry.qty;
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+            <div>
+              <p class="text-xs font-semibold text-[var(--foreground)]">${prod.name}</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Qty: ${entry.qty} &middot; $${(prod.price * entry.qty).toFixed(2)}</p>
+            </div>
+            <button type="button" data-remove-cart="${prod.itemid}" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Remove</button>
+          </div>
+        `;
+      }).join('');
+
+      subtotalEl.textContent = `$${total.toFixed(2)}`;
+      container.querySelectorAll('[data-remove-cart]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-remove-cart'));
+          state.cart = state.cart.filter(c => c.itemid !== id);
+          updateCartBadge();
+          renderCartModal();
+        });
+      });
+    }
+
+    function runJourneyPreset(presetKey) {
+      resetSession(false);
+      const stepsByPreset = {
+        coffee_desk: [
+          { itemid: 311001, event: 'view', gapMin: 0 },
+          { itemid: 311002, event: 'addtocart', gapMin: 2 },
+          { itemid: 420401, event: 'view', gapMin: 6 },
+          { itemid: 420403, event: 'view', gapMin: 3 },
+          { itemid: 311003, event: 'view', gapMin: 12 }
+        ],
+        fitness_audio: [
+          { itemid: 208501, event: 'view', gapMin: 0 },
+          { itemid: 208502, event: 'addtocart', gapMin: 3 },
+          { itemid: 104202, event: 'view', gapMin: 8 },
+          { itemid: 208504, event: 'view', gapMin: 10 }
+        ],
+        outdoor_travel: [
+          { itemid: 531801, event: 'view', gapMin: 0 },
+          { itemid: 531803, event: 'addtocart', gapMin: 2 },
+          { itemid: 531802, event: 'view', gapMin: 4 }
+        ]
+      };
+
+      const steps = stepsByPreset[presetKey] || [];
+      steps.forEach(s => {
+        state.virtualOffsetMs += s.gapMin * 60 * 1000;
+        recordInteraction(s.itemid, s.event);
+      });
+      showToast('Loaded sample shopping journey');
+    }
+
+    function resetSession(notify = true) {
+      state.sessionId = 'sess_' + Math.random().toString(36).slice(2, 8);
+      state.baseTimeMs = Date.now();
+      state.virtualOffsetMs = 0;
+      state.events = [];
+      state.cart = [];
+      updateCartBadge();
+      renderActivityTrail();
+      refreshRecommendations();
+      if (notify) showToast('Started a fresh shopping session');
+    }
+
+    function setBackendStatus(connected, label) {
+      const dot = document.getElementById('backendStatusDot');
+      const text = document.getElementById('backendStatusLabel');
+      dot.className = `w-2 h-2 rounded-full pulse-dot ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`;
+      text.textContent = label;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // Event Listeners & Initialization
+    // =========================================================================
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderCatalog();
+    });
+
+    document.getElementById('recLimitSelect').addEventListener('change', (e) => {
+      state.recLimit = Number(e.target.value);
+      refreshRecommendations();
+    });
+
+    document.getElementById('openSimBtn').addEventListener('click', () => {
+      document.getElementById('simPanel').classList.toggle('hidden');
+    });
+
+    document.getElementById('resetSessionBtn').addEventListener('click', () => resetSession(true));
+
+    document.querySelectorAll('.time-jump-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.getAttribute('data-time-jump'));
+        state.virtualOffsetMs += mins * 60 * 1000;
+        renderActivityTrail();
+        refreshRecommendations();
+        showToast(`Simulated +${mins} minutes elapsed`);
+      });
+    });
+
+    document.querySelectorAll('.journey-btn').forEach(btn => {
+      btn.addEventListener('click', () => runJourneyPreset(btn.getAttribute('data-journey')));
+    });
+
+    document.getElementById('closeProductModal').addEventListener('click', () => {
+      document.getElementById('productModal').classList.add('hidden');
+    });
+
+    document.getElementById('modalAddCartBtn').addEventListener('click', () => {
+      if (state.activeModalProductId) {
+        recordInteraction(state.activeModalProductId, 'addtocart');
+        document.getElementById('productModal').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('modalBuyBtn').addEventListener('click', () => {
+      if (state.activeModalProductId) {
+        recordInteraction(state.activeModalProductId, 'transaction');
+        document.getElementById('productModal').classList.add('hidden');
+      }
+    });
+
+    document.getElementById('openCartBtn').addEventListener('click', () => {
+      renderCartModal();
+      document.getElementById('cartModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeCartModal').addEventListener('click', () => {
+      document.getElementById('cartModal').classList.add('hidden');
+    });
+
+    document.getElementById('checkoutBtn').addEventListener('click', () => {
+      const bought = [...state.cart];
+      state.cart = [];
+      updateCartBadge();
+      bought.forEach(entry => recordInteraction(entry.itemid, 'transaction'));
+      document.getElementById('cartModal').classList.add('hidden');
+      showToast('Order complete! Recommendations updated.');
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      document.getElementById('useApiCheckbox').checked = state.useApi;
+      document.getElementById('apiUrlInput').value = state.apiUrl;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeSettingsModal').addEventListener('click', () => {
+      document.getElementById('settingsModal').classList.add('hidden');
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      state.useApi = document.getElementById('useApiCheckbox').checked;
+      state.apiUrl = document.getElementById('apiUrlInput').value.trim() || 'http://localhost:8000';
+      setBackendStatus(!state.useApi || true, state.useApi ? 'Connecting to API...' : 'Local Engine');
+      document.getElementById('settingsModal').classList.add('hidden');
+      refreshRecommendations();
+    });
+
+    // Initial render
+    renderCategoryFilters();
+    renderCatalog();
+    renderActivityTrail();
+    refreshRecommendations();
+  </script>
+</body>
+</html>
